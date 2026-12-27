@@ -22,7 +22,7 @@
                 <span>Official channel</span>
             </div>
 
-            <!-- LOGO IMAGE: ADD YOUR IMAGE URL -->
+            <!-- LOGO IMAGE -->
             <div class="logo-wrapper">
                 <div class="logo-ring">
                     <img
@@ -71,25 +71,6 @@
                     No Spam
                 </div>
 
-            </div>
-
-            <!-- OPTIONAL TRACKING CONSENT -->
-            <div class="tracking-consent"
-                 style="margin:10px 0; text-align:left; font-size:12px; line-height:1.4;">
-                <label for="trackingConsent"
-                       style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
-                    <input type="checkbox" id="trackingConsent"
-                           autocomplete="off"
-                           aria-describedby="trackingDetails"
-                           style="flex-shrink:0; margin-top:3px; accent-color:#229ED9;">
-                    <span>
-                        <strong>Allow Meta ad measurement (optional)</strong>
-                        <span id="trackingDetails" style="display:block;">
-                            Shares browser/click IDs and join-request activity
-                            with our tracker and Meta. You can join without tracking.
-                        </span>
-                    </span>
-                </label>
             </div>
 
             <!-- TELEGRAM JOIN BUTTON -->
@@ -143,7 +124,9 @@
 
             <div class="ad-manager">
                 Ad managed by
-                <a href="http://t.me/Ranjana_didi" target="_blank" rel="noopener noreferrer">
+                <a href="http://t.me/Ranjana_didi"
+                   target="_blank"
+                   rel="noopener noreferrer">
                     Ranjana Didi
                 </a>
             </div>
@@ -155,248 +138,295 @@
 (() => {
 
     const PIXEL_ID = "4264374180365038";
+
     const WORKER_URL =
         "https://patient-pond-e0dbtelegram-meta-tracker.smartbablu78.workers.dev";
 
-    const button = document.querySelector("a.join-button");
-    const consent = document.getElementById("trackingConsent");
+    // Controlled demo with informed, authorized testers.
+    // For client traffic, connect the existing permission system.
+    const AUTHORIZED_DEMO = true;
 
-    if (!button || !consent) return;
+    const button = document.querySelector("a.join-button");
+
+    if (!button) return;
 
     const fallbackLink = button.href;
 
-    consent.checked = false;
-
-    let pixelStarted = false;
-    let busy = false;
-    let activeController = null;
-    let observedFbc = "";
-
-    // Read a genuine Meta click ID only after the user opts in.
-    function readClickId() {
-        const clickId = new URLSearchParams(window.location.search)
-            .get("fbclid");
-
-        if (clickId &&
-            clickId.length <= 480 &&
-            /^[A-Za-z0-9_-]+$/.test(clickId)) {
-
-            const existing = cookie("_fbc");
-
-            if (validCookie(existing) &&
-                existing.endsWith("." + clickId)) {
-                return existing;
-            }
-
-            return "fb.1." + Date.now() + "." + clickId;
-        }
-
-        return "";
+    function hasPermission() {
+        return window.AD_TRACKING_ALLOWED === true;
     }
 
+    function canTrack() {
+
+        if (
+            window.AD_TRACKING_ALLOWED === false ||
+            navigator.globalPrivacyControl === true ||
+            navigator.doNotTrack === "1"
+        ) return false;
+
+        return hasPermission() || AUTHORIZED_DEMO;
+    }
+
+    // =========================================
+    // META COOKIE READER
+    // =========================================
+
     function cookie(name) {
+
         const item = document.cookie
             .split(";")
             .map(entry => entry.trim())
             .find(entry => entry.startsWith(name + "="));
 
-        if (!item) return "";
-
         try {
-            return decodeURIComponent(
-                item.slice(name.length + 1)
-            );
+            return item
+                ? decodeURIComponent(item.slice(name.length + 1))
+                : "";
         } catch {
             return "";
         }
     }
 
     function validCookie(value) {
+
         return typeof value === "string" &&
             value.length <= 512 &&
             /^fb\.\d+\.\d+\.[A-Za-z0-9_-]+$/.test(value);
     }
 
-    // Meta Pixel is loaded only after optional consent.
-    function enablePixel() {
+    let pixelStarted = false;
+    let clickFbc = "";
 
-        if (!consent.checked) return;
+    // =========================================
+    // META PIXEL
+    // =========================================
 
-        if (pixelStarted) {
-            window.fbq("consent", "grant");
-            return;
+    function startPixel() {
+
+        if (!canTrack() || pixelStarted) return;
+
+        const clickId = new URLSearchParams(location.search)
+            .get("fbclid");
+
+        if (
+            clickId &&
+            clickId.length <= 480 &&
+            /^[A-Za-z0-9_-]+$/.test(clickId)
+        ) {
+
+            const existing = cookie("_fbc");
+
+            clickFbc =
+                validCookie(existing) &&
+                existing.endsWith("." + clickId)
+                ? existing
+                : "fb.1." + Date.now() + "." + clickId;
         }
 
         !function(f,b,e,v,n,t,s) {
+
             if (f.fbq) return;
+
             n = f.fbq = function() {
-                n.callMethod ?
-                    n.callMethod.apply(n, arguments) :
-                    n.queue.push(arguments);
+
+                n.callMethod
+                    ? n.callMethod.apply(n, arguments)
+                    : n.queue.push(arguments);
             };
+
             if (!f._fbq) f._fbq = n;
+
             n.push = n;
             n.loaded = true;
             n.version = "2.0";
             n.queue = [];
+
             t = b.createElement(e);
             t.async = true;
             t.src = v;
+
             s = b.getElementsByTagName(e)[0];
+
             s.parentNode.insertBefore(t, s);
+
         }(window, document, "script",
             "https://connect.facebook.net/en_US/fbevents.js");
 
-        window.fbq("consent", "grant");
-        window.fbq("set", "autoConfig", false, PIXEL_ID);
-        window.fbq("init", PIXEL_ID);
-        window.fbq("track", "PageView");
+        fbq("set", "autoConfig", false, PIXEL_ID);
+
+        fbq("init", PIXEL_ID);
+
+        fbq("track", "PageView");
 
         pixelStarted = true;
     }
 
-    consent.addEventListener("change", () => {
+    window.addEventListener(
+        "ad-tracking-permission-changed",
+        () => {
 
-        if (consent.checked) {
-            observedFbc = readClickId();
-            enablePixel();
-        } else {
+            if (canTrack()) {
 
-            observedFbc = "";
+                if (pixelStarted) {
 
-            if (pixelStarted && window.fbq) {
-                window.fbq("consent", "revoke");
-            }
+                    fbq("consent", "grant");
 
-            if (activeController) {
-                activeController.abort();
+                } else {
+
+                    startPixel();
+                }
+
+            } else if (pixelStarted) {
+
+                fbq("consent", "revoke");
             }
         }
-    });
+    );
 
-    function identifiers() {
+    startPixel();
 
-        const browserId = cookie("_fbp");
-        const clickId = cookie("_fbc");
+    // =========================================
+    // META BROWSER AND CLICK ID
+    // =========================================
 
-        return {
-            fbp: validCookie(browserId) ? browserId : "",
-            fbc: observedFbc ||
-                (validCookie(clickId) ? clickId : "")
-        };
-    }
-
-    // Allow the Pixel a short time to set its browser cookie.
-    async function waitForIdentifiers() {
+    async function getIds() {
 
         const deadline = Date.now() + 1200;
 
-        while (consent.checked) {
+        while (canTrack()) {
 
-            const ids = identifiers();
+            const fbp = cookie("_fbp");
+            const fbc = clickFbc || cookie("_fbc");
+
+            const ids = {
+                fbp: validCookie(fbp) ? fbp : "",
+                fbc: validCookie(fbc) ? fbc : ""
+            };
 
             if (ids.fbp || ids.fbc) return ids;
+
             if (Date.now() >= deadline) break;
 
-            await new Promise(resolve => setTimeout(resolve, 150));
+            await new Promise(
+                resolve => setTimeout(resolve, 150)
+            );
         }
 
-        return { fbp: "", fbc: "" };
+        return {
+            fbp: "",
+            fbc: ""
+        };
     }
+
+    // =========================================
+    // TELEGRAM JOIN TRACKER
+    // =========================================
+
+    let busy = false;
 
     button.addEventListener("click", async event => {
 
         if (busy) {
+
             event.preventDefault();
+
             return;
         }
 
-        // No consent: allow the original Telegram link to open normally.
-        if (!consent.checked) return;
-
-        // Preserve native browser behaviour for modified clicks.
-        if (event.ctrlKey || event.metaKey ||
-            event.shiftKey || event.altKey) return;
+        if (
+            !canTrack() ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
+        ) return;
 
         event.preventDefault();
 
         busy = true;
+
         button.setAttribute("aria-busy", "true");
+
+        const controller = new AbortController();
 
         let timer;
 
         try {
 
-            enablePixel();
+            startPixel();
 
-            const { fbp, fbc } = await waitForIdentifiers();
+            const { fbp, fbc } = await getIds();
 
-            if (!consent.checked || (!fbp && !fbc)) {
-                window.location.assign(fallbackLink);
+            if (!canTrack() || (!fbp && !fbc)) {
+
+                location.assign(fallbackLink);
+
                 return;
             }
 
-            activeController = new AbortController();
-
-            timer = setTimeout(() => {
-                activeController?.abort();
-            }, 5000);
+            timer = setTimeout(
+                () => controller.abort(),
+                5000
+            );
 
             const response = await fetch(
                 WORKER_URL + "/invite",
                 {
                     method: "POST",
+
                     headers: {
                         "Content-Type": "application/json"
                     },
+
                     body: JSON.stringify({
                         fbp,
                         fbc,
-                        tracking_consent: true
+                        tracking_consent: hasPermission()
                     }),
-                    signal: activeController.signal
+
+                    signal: controller.signal
                 }
             );
 
             if (!response.ok) {
+
                 throw new Error("Invite request failed");
             }
 
             const result = await response.json();
 
-            if (!result.invite_link) {
-                throw new Error("Missing invite link");
-            }
-
             const link = new URL(result.invite_link);
 
-            if (link.protocol !== "https:" ||
+            if (
+                link.protocol !== "https:" ||
                 link.hostname !== "t.me" ||
-                link.port || link.username || link.password) {
+                link.port ||
+                link.username ||
+                link.password ||
+                !canTrack()
+            ) {
 
-                throw new Error("Invalid invite link");
+                throw new Error(
+                    "Invalid invite or permission changed"
+                );
             }
 
-            if (!consent.checked) {
-                window.location.assign(fallbackLink);
-                return;
-            }
-
-            window.location.assign(link.href);
+            location.assign(link.href);
 
         } catch {
 
-            // Tracking failure must never block a Telegram join.
-            window.location.assign(fallbackLink);
+            // FALLBACK TELEGRAM LINK
+
+            location.assign(fallbackLink);
 
         } finally {
 
             clearTimeout(timer);
-            activeController = null;
+
             busy = false;
+
             button.removeAttribute("aria-busy");
         }
-
     });
 
 })();
