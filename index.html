@@ -152,5 +152,109 @@ src="https://www.facebook.com/tr?id=4264374180365038&ev=PageView&noscript=1"
 
     </div>
 
+<script>
+(() => {
+
+    const WORKER_URL =
+        "https://patient-pond-e0dbtelegram-meta-tracker.smartbablu78.workers.dev";
+
+    const button =
+        document.querySelector("a.join-button");
+
+    if (!button) {
+        console.error("Join button not found");
+        return;
+    }
+
+    function cookie(name) {
+
+        const item = document.cookie
+            .split("; ")
+            .find(entry =>
+                entry.startsWith(name + "=")
+            );
+
+        if (!item) return "";
+
+        try {
+            return decodeURIComponent(
+                item.slice(name.length + 1)
+            );
+        } catch {
+            return "";
+        }
+    }
+
+    let busy = false;
+
+    button.addEventListener("click", async event => {
+
+        event.preventDefault();
+
+        if (busy) return;
+
+        busy = true;
+
+        button.setAttribute("aria-busy", "true");
+
+        try {
+
+            const fbp = cookie("_fbp");
+            const fbc = cookie("_fbc");
+
+            if (!fbp && !fbc) {
+                throw new Error("Meta cookie not found");
+            }
+
+            const response = await fetch(
+                WORKER_URL + "/invite",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        fbp,
+                        fbc
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.invite_link) {
+                throw new Error(
+                    result.error || "Invite request failed"
+                );
+            }
+
+            const link = new URL(result.invite_link);
+
+            if (
+                link.protocol !== "https:" ||
+                link.hostname !== "t.me"
+            ) {
+                throw new Error("Invalid invite link");
+            }
+
+            window.location.assign(link.href);
+
+        } catch (error) {
+
+            alert("Demo tracking: " + error.message);
+
+        } finally {
+
+            busy = false;
+
+            button.removeAttribute("aria-busy");
+        }
+    });
+
+})();
+</script>
+
 </body>
 </html>
