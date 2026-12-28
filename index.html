@@ -75,7 +75,8 @@
 
             <!-- TELEGRAM JOIN BUTTON -->
             <a href="https://t.me/+uQlnJEocPLY1ZmQ9"
-               class="join-button">
+               class="join-button"
+               aria-describedby="measurement-note">
 
                 <span class="telegram-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -86,11 +87,24 @@
 
                 <span class="join-text">
                     <strong>Join Channel Now</strong>
-                    <small>Free · Opens in Telegram</small>
+                    <small>Join &amp; Allow Meta Ad Measurement</small>
                 </span>
 
                 <span class="arrow-circle">➜</span>
 
+            </a>
+
+            <!-- AD MEASUREMENT CHOICE -->
+            <p id="measurement-note"
+               style="font-size:12px; line-height:1.5; margin:10px 0 2px;">
+                The Join button allows sharing browser/ad-click IDs and
+                join-request activity with Meta for ad measurement.
+            </p>
+
+            <a href="https://t.me/+uQlnJEocPLY1ZmQ9"
+               rel="noreferrer"
+               style="display:block; padding:12px 8px; text-align:center; color:#b9d4ee; font-size:14px; text-decoration:underline;">
+                Join without Meta ad measurement
             </a>
 
             <!-- JOIN STEPS -->
@@ -137,34 +151,41 @@
 <script>
 (() => {
 
+    // =========================================
+    // CONFIGURATION
+    // =========================================
+
     const PIXEL_ID = "4264374180365038";
 
     const WORKER_URL =
         "https://patient-pond-e0dbtelegram-meta-tracker.smartbablu78.workers.dev";
-
-    // Controlled demo with informed, authorized testers.
-    // For client traffic, connect the existing permission system.
-    const AUTHORIZED_DEMO = true;
 
     const button = document.querySelector("a.join-button");
 
     if (!button) return;
 
     const fallbackLink = button.href;
+    const pageOpenedAt = Date.now();
 
-    function hasPermission() {
-        return window.AD_TRACKING_ALLOWED === true;
+    let permissionGranted = false;
+    let pixelStarted = false;
+    let clickFbc = "";
+    let busy = false;
+
+    // =========================================
+    // TRACKING PERMISSION
+    // =========================================
+
+    function blocked() {
+
+        return window.AD_TRACKING_ALLOWED === false ||
+            navigator.globalPrivacyControl === true ||
+            navigator.doNotTrack === "1";
     }
 
     function canTrack() {
 
-        if (
-            window.AD_TRACKING_ALLOWED === false ||
-            navigator.globalPrivacyControl === true ||
-            navigator.doNotTrack === "1"
-        ) return false;
-
-        return hasPermission() || AUTHORIZED_DEMO;
+        return permissionGranted && !blocked();
     }
 
     // =========================================
@@ -179,10 +200,13 @@
             .find(entry => entry.startsWith(name + "="));
 
         try {
+
             return item
                 ? decodeURIComponent(item.slice(name.length + 1))
                 : "";
+
         } catch {
+
             return "";
         }
     }
@@ -193,9 +217,6 @@
             value.length <= 512 &&
             /^fb\.\d+\.\d+\.[A-Za-z0-9_-]+$/.test(value);
     }
-
-    let pixelStarted = false;
-    let clickFbc = "";
 
     // =========================================
     // META PIXEL
@@ -219,9 +240,11 @@
             clickFbc =
                 validCookie(existing) &&
                 existing.endsWith("." + clickId)
-                ? existing
-                : "fb.1." + Date.now() + "." + clickId;
+                    ? existing
+                    : "fb.1." + pageOpenedAt + "." + clickId;
         }
+
+        // Meta Pixel Code
 
         !function(f,b,e,v,n,t,s) {
 
@@ -265,25 +288,17 @@
         "ad-tracking-permission-changed",
         () => {
 
-            if (canTrack()) {
+            if (blocked()) {
+
+                permissionGranted = false;
 
                 if (pixelStarted) {
 
-                    fbq("consent", "grant");
-
-                } else {
-
-                    startPixel();
+                    fbq("consent", "revoke");
                 }
-
-            } else if (pixelStarted) {
-
-                fbq("consent", "revoke");
             }
         }
     );
-
-    startPixel();
 
     // =========================================
     // META BROWSER AND CLICK ID
@@ -291,11 +306,12 @@
 
     async function getIds() {
 
-        const deadline = Date.now() + 1200;
+        const deadline = Date.now() + 2000;
 
         while (canTrack()) {
 
             const fbp = cookie("_fbp");
+
             const fbc = clickFbc || cookie("_fbc");
 
             const ids = {
@@ -322,8 +338,6 @@
     // TELEGRAM JOIN TRACKER
     // =========================================
 
-    let busy = false;
-
     button.addEventListener("click", async event => {
 
         if (busy) {
@@ -334,14 +348,19 @@
         }
 
         if (
-            !canTrack() ||
+            blocked() ||
             event.ctrlKey ||
             event.metaKey ||
             event.shiftKey ||
-            event.altKey
+            event.altKey ||
+            !event.isTrusted
         ) return;
 
         event.preventDefault();
+
+        // Visitor has selected the measurement option.
+
+        permissionGranted = true;
 
         busy = true;
 
@@ -366,7 +385,7 @@
 
             timer = setTimeout(
                 () => controller.abort(),
-                5000
+                10000
             );
 
             const response = await fetch(
@@ -381,7 +400,7 @@
                     body: JSON.stringify({
                         fbp,
                         fbc,
-                        tracking_consent: hasPermission()
+                        tracking_consent: canTrack()
                     }),
 
                     signal: controller.signal
