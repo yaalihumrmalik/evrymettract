@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#07111f">
 
-    <title>Technical ranju</title>
+    <title>Technical Raju</title>
 
     <link rel="stylesheet" href="style.css">
 </head>
@@ -27,7 +27,7 @@
                 <div class="logo-ring">
                     <img
                         src="logo2.jpg"
-                        alt="Technical Ranjana Logo"
+                        alt="Technical Raju Logo"
                         class="channel-logo"
                     >
                 </div>
@@ -43,7 +43,7 @@
             <!-- CHANNEL NAME -->
             <h1 class="channel-title">
                 <span class="recycle">♻️</span>
-                TECHNICAL RANJANA
+                TECHNICAL RAJU
                 <span class="explosion">💥</span>
             </h1>
 
@@ -74,7 +74,7 @@
             </div>
 
             <!-- TELEGRAM JOIN BUTTON -->
-            <a href="https://t.me/+uQlnJEocPLY1ZmQ9"
+            <a href="https://t.me/+sNKqFtEnn8I2MWU1"
                class="join-button"
                aria-describedby="measurement-note">
 
@@ -101,7 +101,7 @@
                 join-request activity with Meta for ad measurement.
             </p>
 
-            <a href="https://t.me/+uQlnJEocPLY1ZmQ9"
+            <a href="https://t.me/+sNKqFtEnn8I2MWU1"
                rel="noreferrer"
                style="display:block; padding:12px 8px; text-align:center; color:#b9d4ee; font-size:14px; text-decoration:underline;">
                 Join without Meta ad measurement
@@ -133,7 +133,7 @@
 
         <footer class="disclaimer">
             Educational content only — not financial advice.
-            © 2026 ♻️ DAILYPAY ZONE 💥 ·
+            © 2026 ♻️ TECHNICAL RAJU 💥 ·
             Not affiliated with Telegram
 
             <div class="ad-manager">
@@ -152,10 +152,10 @@
 (() => {
 
     // =========================================
-    // CONFIGURATION
+    // CLIENT CONFIGURATION
     // =========================================
 
-    const PIXEL_ID = "4264374180365038";
+    const PIXEL_ID = "1190635656787426";
 
     const WORKER_URL =
         "https://patient-pond-e0dbtelegram-meta-tracker.smartbablu78.workers.dev";
@@ -244,8 +244,6 @@
                     : "fb.1." + pageOpenedAt + "." + clickId;
         }
 
-        // Meta Pixel Code
-
         !function(f,b,e,v,n,t,s) {
 
             if (f.fbq) return;
@@ -301,7 +299,7 @@
     );
 
     // =========================================
-    // META BROWSER AND CLICK ID
+    // BROWSER AND CLICK ID
     // =========================================
 
     async function getIds() {
@@ -335,12 +333,14 @@
     }
 
     // =========================================
-    // TELEGRAM JOIN TRACKER
+    // MULTI-CLIENT TELEGRAM JOIN TRACKER
     // =========================================
+
+    let trackerBusy = false;
 
     button.addEventListener("click", async event => {
 
-        if (busy) {
+        if (trackerBusy) {
 
             event.preventDefault();
 
@@ -358,11 +358,9 @@
 
         event.preventDefault();
 
-        // Visitor has selected the measurement option.
-
         permissionGranted = true;
 
-        busy = true;
+        trackerBusy = true;
 
         button.setAttribute("aria-busy", "true");
 
@@ -389,7 +387,7 @@
             );
 
             const response = await fetch(
-                WORKER_URL + "/invite",
+                WORKER_URL + "/invite/c002",
                 {
                     method: "POST",
 
@@ -434,15 +432,13 @@
 
         } catch {
 
-            // FALLBACK TELEGRAM LINK
-
             location.assign(fallbackLink);
 
         } finally {
 
             clearTimeout(timer);
 
-            busy = false;
+            trackerBusy = false;
 
             button.removeAttribute("aria-busy");
         }
